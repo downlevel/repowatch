@@ -1,7 +1,7 @@
 # Self-hosting RepoWatch
 
-RepoWatch runs for one GitHub account per installation. There is no signup service,
-central login or dependency on TeleLogin. Your GitHub tokens and database stay on your server.
+RepoWatch runs for one GitHub account per installation. There is no signup service
+or central login. Your GitHub tokens and database stay on your server.
 
 ## Start with Docker Compose
 
@@ -18,7 +18,7 @@ Edit `.env` and set these values before starting:
 | Setting | Value |
 | --- | --- |
 | `GITHUB_OWNER` | The GitHub username or organisation to monitor |
-| `GITHUB_TOKEN` | Your GitHub token; see the permissions in the README |
+| `GITHUB_TOKEN` | Your GitHub token; see [GitHub access](github-access.md) |
 | `DASHBOARD_AUTH` | `basic` for the built-in login (default) |
 | `DASHBOARD_USER` | Your dashboard username |
 | `DASHBOARD_PASSWORD` | A long, unique dashboard password |

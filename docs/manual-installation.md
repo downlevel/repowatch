@@ -14,7 +14,7 @@ cp .env.example .env
 ```
 
 Edit `.env`: configure `GITHUB_OWNER`, `GITHUB_TOKEN`, `DASHBOARD_USER` and
-`DASHBOARD_PASSWORD`. See the [token guide](../README.md#github-access).
+`DASHBOARD_PASSWORD`. See the [token guide](github-access.md).
 Choose `DASHBOARD_AUTH=basic` (default) or explicitly set `external` if your reverse proxy
 already authenticates all dashboard/API requests. Both credentials are required in Basic mode.
 
