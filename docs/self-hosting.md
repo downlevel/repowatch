@@ -28,9 +28,12 @@ containing `$` or `#`, put the value in single quotes in `.env` so Compose treat
 A random password can be generated with `openssl rand -hex 24`.
 
 ```bash
-docker compose up -d --build
+docker compose up -d
 docker compose ps
 ```
+
+This pulls the prebuilt `ghcr.io/downlevel/repowatch` image (`linux/amd64` and
+`linux/arm64`). If the image cannot be pulled, Compose builds it from your checkout.
 
 Open **http://127.0.0.1:8765**. The browser asks for your dashboard credentials.
 Compose publishes the port on loopback by default, not on every server interface.
@@ -161,8 +164,14 @@ Update to a new version:
 ```bash
 docker compose run --rm backup
 git pull --ff-only
-docker compose up -d --build
+docker compose pull
+docker compose up -d
 ```
+
+`compose.yaml` uses `ghcr.io/downlevel/repowatch:latest` by default. To pin a release, set
+`REPOWATCH_IMAGE=ghcr.io/downlevel/repowatch:<version>` in `.env`. To build from your
+checkout instead, run `docker compose up -d --build`; the local build replaces the pulled
+image under the same name until the next `docker compose pull`.
 
 `docker compose down` stops the services and keeps the data volume. `down -v` deletes the
 volume and its history. Neither your database nor `.env` is included in the Docker image.

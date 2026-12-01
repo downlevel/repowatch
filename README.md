@@ -31,13 +31,14 @@ your public repositories.
 
 ## Quick start
 
-Requires Docker Engine with the Compose plugin.
+Requires Docker Engine with the Compose plugin. A prebuilt multi-arch image
+(`linux/amd64`, `linux/arm64`) is pulled from `ghcr.io/downlevel/repowatch`.
 
 ```bash
 git clone https://github.com/downlevel/repowatch.git
 cd repowatch
 cp .env.example .env   # then set the four values below
-docker compose up -d --build
+docker compose up -d
 ```
 
 | Variable | What to enter |
@@ -51,7 +52,8 @@ Open **http://127.0.0.1:8765** and log in. The collector runs immediately, then 
 hours; the first run imports the 14 days GitHub still has. Data persists in a Docker volume.
 
 The port binds to **loopback** by default: on a remote server, use an HTTPS reverse proxy or
-an SSH tunnel. Set `REPOWATCH_PORT` if 8765 is taken.
+an SSH tunnel. Set `REPOWATCH_PORT` if 8765 is taken. Prefer building from source?
+Use `docker compose up -d --build`.
 
 More: [full Docker guide](docs/self-hosting.md) (authentication, remote access, updates,
 troubleshooting) · [installation without Docker](docs/manual-installation.md) ·
@@ -94,7 +96,7 @@ multi-user hosting service, launch annotation feature or public interactive demo
 To report a problem, [open an issue](https://github.com/downlevel/repowatch/issues/new) with
 your version, installation method, selected period, expected/actual behaviour and redacted
 collector logs. Never attach a token, password, `.env` or an unredacted private database.
-See the [beta release notes](docs/releases/v0.1.0b1.md) for changes and upgrade requirements.
+See the [beta release notes](docs/releases/v0.1.0b2.md) for changes and upgrade requirements.
 
 ## Development
 

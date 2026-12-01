@@ -1,8 +1,10 @@
 name: repowatch
 
 x-app: &app
+  # Uses the prebuilt image when available; `docker compose up -d --build` builds from source.
+  image: ${REPOWATCH_IMAGE:-ghcr.io/downlevel/repowatch:latest}
   build: .
-  image: ${REPOWATCH_IMAGE:-repowatch:local}
+  pull_policy: missing
   init: true
   read_only: true
   tmpfs:
