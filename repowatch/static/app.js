@@ -450,6 +450,10 @@ async function renderRepo(name, version) {
     assets.forEach((a) => { a.label = a.label.split(" · ").slice(1).join(" · "); });
   }
   const pypiTotal = d.pypi.reduce((a, x) => a + x.downloads, 0);
+  // Newest release first in the selector; tags without a release row (deleted) go last.
+  const relDaily = d.release_daily;
+  const relTags = [...d.releases.map((x) => x.tag).filter((t) => relDaily.tags.includes(t)),
+    ...relDaily.tags.filter((t) => !d.releases.some((x) => x.tag === t))];
   const cmp = compareLabel();
 
   const extra = [
@@ -510,6 +514,15 @@ async function renderRepo(name, version) {
       </section>` : ""}
     </div>
 
+    ${d.releases.length || relTags.length ? `<section class="card chart-card main">
+      <div class="chart-top"><span class="card-title">Daily release downloads</span>
+        ${relTags.length > 1 ? `<label class="select-label"><span class="sr-only">Release</span><select id="rel-tag">
+          <option value="">All releases</option>${relTags.map((t) => `<option value="${esc(t)}">${esc(t)}</option>`).join("")}</select></label>` : ""}</div>
+      <p class="note">Daily increase in asset counters · through yesterday (UTC) · first observation, deleted assets and reset counters leave gaps</p>
+      ${relDaily.series.some((x) => x.total != null) ? '<div class="chart-box"><canvas id="c-rel-daily"></canvas></div>'
+        : noData(relTags.length ? "Not enough consecutive daily snapshots in this period." : "No releases with assets yet.")}
+    </section>` : ""}
+
     <section class="card" id="tables"></section>`;
 
   renderTables(d);
@@ -537,6 +550,18 @@ async function renderRepo(name, version) {
     chart(document.getElementById("c-assets"), "bar", assets.map((a) => a.label), [
       { label: "Downloads", data: assets.map((a) => a.count), backgroundColor: accent, barThickness: 14 },
     ], { horizontal: true });
+  }
+  const relCanvas = document.getElementById("c-rel-daily");
+  if (relCanvas) {
+    const pick = (tag) => relDaily.series.map((x) => (tag ? x.by_tag[tag] : x.total));
+    const relChart = chart(relCanvas, "bar", relDaily.series.map((x) => day(x.date)), [
+      { label: "Downloads", data: pick(""), backgroundColor: accent },
+    ]);
+    document.getElementById("rel-tag")?.addEventListener("change", (e) => {
+      relChart.data.datasets[0].data = pick(e.target.value);
+      relChart.data.datasets[0].label = e.target.value || "Downloads";
+      relChart.update();
+    });
   }
   if (d.pypi.length) {
     chart(document.getElementById("c-pypi"), "bar", d.pypi.map((x) => day(x.date)), [

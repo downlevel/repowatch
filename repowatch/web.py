@@ -205,6 +205,8 @@ def create_app(cfg: Config) -> FastAPI:
                 if key in downloads and cutoff <= r["date"]:
                     downloads[key].append({"date": r["date"], "count": r["download_count"]})
 
+            release_daily = _release_daily(asset_rows, cutoff)
+
             releases = [
                 dict(r)
                 for r in c.execute(
@@ -285,6 +287,7 @@ def create_app(cfg: Config) -> FastAPI:
             "snapshots": snapshots,
             "downloads": downloads,
             "release_downloads": release_downloads,
+            "release_daily": release_daily,
             "releases": releases,
             "referrers": referrers,
             "referrers_date": ref_date,
@@ -301,6 +304,50 @@ def create_app(cfg: Config) -> FastAPI:
 
 def _today() -> date:
     return datetime.now(timezone.utc).date()
+
+
+def _release_daily(asset_rows: list, cutoff: str) -> dict:
+    """Daily downloads per release tag, from consecutive cumulative snapshots.
+
+    Covers the period through yesterday (today is partial). A day is null for a tag when
+    the previous day was not observed, or when an asset was deleted or its counter went
+    down: those changes are not download flows. A tag first seen on a day whose previous
+    day was observed counts from zero, matching the overview trend; before that it is null.
+    `total` applies the same rule to every asset of the repository at once.
+    """
+    snaps: dict[str, dict[str, dict[str, int]]] = {}
+    for r in asset_rows:
+        snaps.setdefault(r["date"], {}).setdefault(r["tag"], {})[r["asset"]] = r["download_count"]
+    if not snaps:
+        return {"tags": [], "series": []}
+    latest = snaps[max(snaps)]
+    tags = sorted({t for day in snaps.values() for t in day}, key=lambda t: -sum(latest.get(t, {}).values()))
+    start = max(date.fromisoformat(min(snaps)) + timedelta(days=1), date.fromisoformat(max(cutoff, "0001-01-01")))
+    end = _today() - timedelta(days=1)
+    series = []
+    d = start
+    while d <= end:
+        k, prev = d.isoformat(), (d - timedelta(days=1)).isoformat()
+        by_tag: dict[str, int | None] = {}
+        for tag in tags:
+            if k not in snaps or prev not in snaps:
+                by_tag[tag] = None
+                continue
+            before, after = snaps[prev].get(tag, {}), snaps[k].get(tag)
+            if after is None:
+                by_tag[tag] = None
+            elif before.keys() <= after.keys() and all(after[a] >= v for a, v in before.items()):
+                by_tag[tag] = sum(v - before.get(a, 0) for a, v in after.items())
+            else:
+                by_tag[tag] = None
+        total = None
+        if k in snaps and prev in snaps:
+            # A whole release removed is a deletion too, so any null tag that existed before voids the day.
+            vanished = any(by_tag[t] is None and t in snaps[prev] for t in tags)
+            total = None if vanished else sum(v for v in by_tag.values() if v is not None)
+        series.append({"date": k, "total": total, "by_tag": by_tag})
+        d += timedelta(days=1)
+    return {"tags": tags, "series": series}
 
 
 def _cutoff(days: int) -> str:

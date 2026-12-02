@@ -6,6 +6,7 @@
 | Star balance | Net change in observed star counters, including losses |
 | Release total | Cumulative GitHub asset downloads at the latest snapshot, across releases; separate from PyPI |
 | In-period downloads | Observed release counter increase plus PyPI downloads through yesterday; excludes the initial baseline when tracking began inside the period |
+| Daily release downloads | Day-over-day increase in asset counters, for all releases or one tag, through yesterday; a day is a gap when the previous day was not observed or an asset was deleted or reset. A release first seen after tracking began counts from zero on its first day |
 | Referring sites / popular pages | GitHub's top entries from the latest 14-day snapshots; independent of the period selector |
 | External activity | Recorded issues, PRs and conversation comments from other people, excluding recognised bots |
 | CI checkouts | An estimate from workflow job step names; the difference from clone counts does not measure human users |

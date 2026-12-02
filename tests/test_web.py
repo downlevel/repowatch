@@ -157,3 +157,33 @@ def test_latest_release_total_is_distinct_from_period_increase(tmp_path, monkeyp
         detail = client.get(f"/api/repo/proj?days={days}").json()
         assert detail["release_downloads"] == {"total": 677, "as_of": "2026-11-08"}
         assert detail["period"]["downloads_delta"] == 495
+
+
+def test_release_daily_downloads_per_tag(tmp_path, monkeypatch):
+    import repowatch.web as web
+
+    monkeypatch.setattr(web, "_today", lambda: date(2026, 11, 8))
+    client = make_client(tmp_path)
+    c = db.connect(tmp_path / "w.db")
+    c.execute("DELETE FROM release_asset_snapshots WHERE repo='proj'")
+    rows = [
+        ("2026-11-04", "v1", "a", 10),
+        ("2026-11-05", "v1", "a", 14),
+        ("2026-11-05", "v2", "a", 3),  # new release: counts from zero
+        ("2026-11-06", "v1", "a", 2),  # counter reset: no flow
+        ("2026-11-06", "v2", "a", 8),
+        # 2026-11-07 missing: that day and the next have no daily value
+        ("2026-11-08", "v1", "a", 9),  # today: partial, excluded
+    ]
+    c.executemany("INSERT INTO release_asset_snapshots VALUES ('proj', ?, ?, ?, ?)", rows)
+    c.commit()
+    c.close()
+
+    daily = client.get("/api/repo/proj?days=0").json()["release_daily"]
+    assert daily["tags"] == ["v1", "v2"]
+    assert daily["series"] == [
+        {"date": "2026-11-05", "total": 7, "by_tag": {"v1": 4, "v2": 3}},
+        {"date": "2026-11-06", "total": None, "by_tag": {"v1": None, "v2": 5}},
+        {"date": "2026-11-07", "total": None, "by_tag": {"v1": None, "v2": None}},
+    ]
+    assert client.get("/api/repo/proj?days=2").json()["release_daily"]["series"][0]["date"] == "2026-11-06"
