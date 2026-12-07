@@ -7,7 +7,8 @@
 
 Self-hosted analytics for your own GitHub projects: daily views, unique visitors, clones,
 referrers, stars and release downloads, stored in SQLite and shown in one dashboard for all
-your public repositories.
+your public repositories. **[Website](https://downlevel.github.io/repowatch/)** ·
+[Quick start](#quick-start)
 
 ![RepoWatch overview with synthetic demonstration data](docs/screenshots/overview-light.png)
 
