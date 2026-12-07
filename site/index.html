@@ -1,0 +1,477 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>RepoWatch: keep your GitHub traffic history beyond 14 days</title>
+<meta name="description" content="GitHub deletes repository traffic after 14 days. RepoWatch keeps it: self-hosted analytics for your own repositories with daily views, visitors, clones, referrers, stars and release downloads. Open source, MIT.">
+<link rel="canonical" href="https://downlevel.github.io/repowatch/">
+<meta name="color-scheme" content="light dark">
+<meta name="theme-color" content="#f6f6f4" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#121211" media="(prefers-color-scheme: dark)">
+<meta property="og:type" content="website">
+<meta property="og:title" content="RepoWatch: GitHub forgets your traffic after 14 days. RepoWatch keeps it.">
+<meta property="og:description" content="Self-hosted analytics for your own GitHub repositories: daily views, visitors, clones, referrers, stars and release downloads, kept for as long as you like.">
+<meta property="og:url" content="https://downlevel.github.io/repowatch/">
+<meta property="og:image" content="https://downlevel.github.io/repowatch/og.png">
+<meta property="og:image:width" content="1280">
+<meta property="og:image:height" content="640">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Ccircle cx='8' cy='8' r='6' fill='%232a78d6'/%3E%3C/svg%3E">
+<script type="application/ld+json">
+{
+  "@context": "https://schema.org",
+  "@type": "SoftwareApplication",
+  "name": "RepoWatch",
+  "description": "Self-hosted analytics that keeps the daily traffic history of your GitHub repositories beyond GitHub's 14-day limit.",
+  "applicationCategory": "DeveloperApplication",
+  "operatingSystem": "Linux (Docker)",
+  "license": "https://opensource.org/licenses/MIT",
+  "url": "https://downlevel.github.io/repowatch/",
+  "codeRepository": "https://github.com/downlevel/repowatch",
+  "offers": { "@type": "Offer", "price": "0", "priceCurrency": "USD" }
+}
+</script>
+<style>
+:root{
+  color-scheme:light;
+  --bg:#f6f6f4;--surface:#fff;--surface-2:#efeeea;--border:#e3e2de;
+  --fg:#1b1b19;--fg-2:#5f5e59;--fg-3:#71706a;
+  --accent:#2a78d6;--accent-soft:#e7eefa;
+  --visitors:#2a78d6;--stars:#8856c7;--downloads:#168674;--pos:#1f8a4c;--pos-soft:#e4f3ea;
+  --code-bg:#1b1b1a;--code-fg:#ecebe7;
+  --mono:ui-monospace,SFMono-Regular,Menlo,Consolas,"DejaVu Sans Mono",monospace;
+  --shadow:0 1px 2px rgba(0,0,0,.04),0 12px 32px rgba(0,0,0,.07);
+}
+@media (prefers-color-scheme:dark){
+  :root{
+    color-scheme:dark;
+    --bg:#121211;--surface:#1b1b1a;--surface-2:#252523;--border:#2e2e2b;
+    --fg:#ecebe7;--fg-2:#a8a7a1;--fg-3:#9c9b95;
+    --accent:#4a90e2;--accent-soft:#1a2a3d;
+    --visitors:#72adf5;--stars:#b994f5;--downloads:#4fc7b4;--pos:#4cbf7a;--pos-soft:#16291d;
+    --code-bg:#0c0c0b;--code-fg:#ecebe7;
+    --shadow:0 1px 2px rgba(0,0,0,.3),0 12px 32px rgba(0,0,0,.35);
+  }
+}
+*{box-sizing:border-box;margin:0;padding:0}
+html{scroll-behavior:smooth}
+body{font-family:system-ui,-apple-system,"Segoe UI",Roboto,"Noto Sans",sans-serif;background:var(--bg);color:var(--fg);line-height:1.6;-webkit-font-smoothing:antialiased}
+a{color:var(--accent);text-decoration:none}
+a:hover{text-decoration:underline}
+:focus-visible{outline:3px solid var(--accent);outline-offset:3px;border-radius:6px}
+img{max-width:100%;display:block}
+.wrap{max-width:1120px;margin:0 auto;padding:0 24px}
+code{font-family:var(--mono);font-size:.9em;background:var(--surface-2);padding:1px 6px;border-radius:5px}
+.skip{position:absolute;left:-999px;top:8px;background:var(--surface);padding:8px 14px;border-radius:8px;z-index:20}
+.skip:focus{left:8px}
+
+/* nav */
+nav{position:sticky;top:0;z-index:10;background:color-mix(in srgb,var(--bg) 86%,transparent);backdrop-filter:blur(10px);border-bottom:1px solid var(--border)}
+nav .wrap{display:flex;align-items:center;justify-content:space-between;height:62px}
+.brand{display:flex;align-items:center;gap:10px;font-weight:700;font-size:18px;color:var(--fg)}
+.brand:hover{text-decoration:none}
+.brand i{width:14px;height:14px;border-radius:50%;background:var(--accent);box-shadow:0 0 0 4px var(--accent-soft)}
+.navlinks{display:flex;align-items:center;gap:24px;font-size:15px}
+.navlinks a{color:var(--fg-2)}
+.navlinks a:hover{color:var(--fg);text-decoration:none}
+.btn{display:inline-flex;align-items:center;gap:8px;font-weight:600;border-radius:10px;padding:11px 20px;font-size:16px;border:1px solid transparent;transition:transform .15s,background .15s,border-color .15s}
+.btn:hover{text-decoration:none;transform:translateY(-1px)}
+.btn.primary{background:var(--accent);color:#fff}
+.btn.primary:hover{background:color-mix(in srgb,var(--accent) 88%,#000)}
+.btn.ghost{border-color:var(--border);color:var(--fg);background:var(--surface)}
+.btn.ghost:hover{border-color:var(--accent)}
+.btn.small{padding:7px 14px;font-size:14px}
+.btn svg{width:18px;height:18px;flex:none}
+
+/* hero */
+.hero{padding:80px 0 56px}
+.hero .wrap{display:grid;grid-template-columns:1.05fr .95fr;gap:56px;align-items:center}
+.eyebrow{display:inline-block;font-size:13px;font-weight:600;color:var(--accent);background:var(--accent-soft);border-radius:999px;padding:4px 12px;margin-bottom:20px}
+h1{text-wrap:balance;font-size:clamp(34px,4.6vw,52px);line-height:1.1;letter-spacing:-1.2px;margin-bottom:20px}
+h1 span{color:var(--accent)}
+.lead{font-size:19px;color:var(--fg-2);margin-bottom:30px;max-width:540px}
+.ctas{display:flex;flex-wrap:wrap;gap:12px;margin-bottom:20px}
+.fine{font-size:14px;color:var(--fg-3)}
+
+/* history chart */
+.history{background:var(--surface);border:1px solid var(--border);border-radius:16px;padding:22px 22px 18px;box-shadow:var(--shadow)}
+.history-head{display:flex;justify-content:space-between;align-items:baseline;gap:12px;margin-bottom:26px}
+.history-head b{font-size:14px}
+.history-head span{font-size:12px;color:var(--fg-3)}
+.bars{display:flex;align-items:flex-end;gap:3px;height:150px;position:relative}
+.bars i{flex:1;border-radius:2px 2px 0 0;background:var(--visitors);opacity:.9;min-height:3px}
+.window{position:absolute;right:-6px;top:-8px;bottom:-6px;border:2px dashed var(--fg-3);border-radius:8px;pointer-events:none}
+.window em{position:absolute;top:-11px;right:6px;font-style:normal;font-size:11px;font-weight:600;white-space:nowrap;background:var(--surface);color:var(--fg-2);padding:0 6px}
+.legend{display:flex;flex-wrap:wrap;gap:8px 18px;margin-top:16px;font-size:13px;color:var(--fg-2)}
+.legend span{display:inline-flex;align-items:center;gap:7px}
+.legend span::before{content:"";width:10px;height:10px;border-radius:3px;background:var(--visitors)}
+.legend span.w::before{border:2px dashed var(--fg-3);background:none;width:7px;height:7px}
+.annot{display:flex;gap:10px;margin-top:14px;font-size:13px;color:var(--fg-2);background:var(--pos-soft);border-radius:10px;padding:10px 12px}
+.annot b{color:var(--pos)}
+
+/* sections */
+section{padding:80px 0}
+section.alt{background:var(--surface);border-top:1px solid var(--border);border-bottom:1px solid var(--border)}
+.kicker{font-size:13px;font-weight:700;letter-spacing:.08em;text-transform:uppercase;color:var(--accent);margin-bottom:10px}
+h2{text-wrap:balance;font-size:clamp(28px,3.4vw,38px);line-height:1.2;letter-spacing:-.6px;margin-bottom:14px}
+.sub{font-size:18px;color:var(--fg-2);max-width:700px;margin-bottom:44px}
+
+/* screenshot */
+.shot{padding-top:0}
+.frame{border:1px solid var(--border);border-radius:14px;overflow:hidden;box-shadow:var(--shadow);background:var(--surface)}
+.frame-bar{display:flex;gap:6px;padding:10px 14px;border-bottom:1px solid var(--border);background:var(--surface-2)}
+.frame-bar i{width:10px;height:10px;border-radius:50%;background:var(--border)}
+.frame img{width:100%;height:auto;aspect-ratio:1440/900;object-fit:cover;object-position:top}
+.caption{font-size:13px;color:var(--fg-3);margin-top:12px;text-align:center}
+
+/* problem */
+.compare{display:grid;grid-template-columns:1fr 1fr;gap:20px}
+.col{border:1px solid var(--border);border-radius:14px;padding:26px;background:var(--bg)}
+.col.good{border-color:color-mix(in srgb,var(--accent) 45%,var(--border));background:var(--surface)}
+.col h3{font-size:18px;margin-bottom:14px}
+.col ul{list-style:none;display:grid;gap:10px}
+.col li{display:flex;gap:10px;color:var(--fg-2)}
+.col li::before{content:"–";color:var(--fg-3);flex:none;width:14px}
+.col.good li::before{content:"✓";color:var(--pos);font-weight:700}
+
+/* features */
+.grid{display:grid;grid-template-columns:repeat(3,1fr);gap:20px}
+.card{background:var(--surface);border:1px solid var(--border);border-radius:14px;padding:24px}
+section.alt .card{background:var(--bg)}
+.ico{width:40px;height:40px;border-radius:10px;display:flex;align-items:center;justify-content:center;margin-bottom:14px;background:var(--accent-soft);color:var(--accent)}
+.ico.s{background:color-mix(in srgb,var(--stars) 15%,transparent);color:var(--stars)}
+.ico.d{background:color-mix(in srgb,var(--downloads) 15%,transparent);color:var(--downloads)}
+.ico svg{width:21px;height:21px}
+.card h3{font-size:17px;margin-bottom:6px}
+.card p{color:var(--fg-2);font-size:15px}
+
+/* steps */
+.steps{display:grid;grid-template-columns:repeat(3,1fr);gap:20px;counter-reset:s}
+.step{position:relative;padding:24px;border-radius:14px;border:1px solid var(--border);background:var(--surface)}
+.step::before{counter-increment:s;content:counter(s);display:flex;align-items:center;justify-content:center;width:30px;height:30px;border-radius:50%;background:var(--accent);color:#fff;font-weight:700;font-size:14px;margin-bottom:14px}
+.step h3{font-size:17px;margin-bottom:6px}
+.step p{color:var(--fg-2);font-size:15px}
+
+/* quick start */
+.qs{display:grid;grid-template-columns:1.15fr .85fr;gap:36px;align-items:start}
+.qs>*{min-width:0}
+.codebox{position:relative}
+.code{background:var(--code-bg);color:var(--code-fg);border-radius:14px;padding:22px 24px;font-family:var(--mono);font-size:14px;line-height:1.75;overflow-x:auto;border:1px solid var(--border)}
+.code .c{color:#8f8e88}
+.copy{position:absolute;top:12px;right:12px;font:inherit;font-family:system-ui,sans-serif;font-size:12px;font-weight:600;color:var(--code-fg);background:rgba(255,255,255,.08);border:1px solid rgba(255,255,255,.16);border-radius:7px;padding:5px 10px;cursor:pointer}
+.copy:hover{background:rgba(255,255,255,.16)}
+.vars{display:grid;gap:12px}
+.var{background:var(--surface);border:1px solid var(--border);border-radius:12px;padding:14px 16px;font-size:15px;color:var(--fg-2)}
+.var code{color:var(--fg);font-weight:600}
+.qs-note{margin-top:18px;font-size:15px;color:var(--fg-2)}
+
+/* fit */
+.fit{display:grid;grid-template-columns:1fr 1fr;gap:20px}
+.fit h3{font-size:18px;margin-bottom:12px}
+.fit ul{padding-left:20px;color:var(--fg-2);display:grid;gap:8px}
+
+/* faq */
+.faq{max-width:820px;display:grid;gap:12px}
+details{background:var(--surface);border:1px solid var(--border);border-radius:12px;padding:0 20px}
+section.alt details{background:var(--bg)}
+summary{cursor:pointer;font-weight:600;padding:16px 0;list-style:none;display:flex;justify-content:space-between;gap:16px}
+summary::-webkit-details-marker{display:none}
+summary::after{content:"+";color:var(--fg-3);font-size:20px;line-height:1}
+details[open] summary::after{content:"–"}
+details p{color:var(--fg-2);padding-bottom:18px}
+
+/* cta */
+.final{text-align:center}
+.final .sub{margin-left:auto;margin-right:auto}
+.final .ctas{justify-content:center}
+
+footer{border-top:1px solid var(--border);padding:28px 0;font-size:14px;color:var(--fg-3)}
+footer .wrap{display:flex;justify-content:space-between;flex-wrap:wrap;gap:12px}
+footer a{color:var(--fg-2)}
+
+@media (max-width:900px){
+  .hero .wrap,.qs,.compare,.fit{grid-template-columns:1fr}
+  .hero{padding:52px 0 40px}
+  .grid,.steps{grid-template-columns:1fr 1fr}
+  .navlinks .hide-m{display:none}
+}
+@media (max-width:600px){
+  .grid,.steps{grid-template-columns:1fr}
+  section{padding:60px 0}
+  .navlinks{gap:14px}
+  .frame img{aspect-ratio:auto}
+  .code{padding-top:48px}
+}
+@media (prefers-reduced-motion:reduce){html{scroll-behavior:auto}.btn{transition:none}}
+</style>
+</head>
+<body>
+<a class="skip" href="#main">Skip to content</a>
+<nav aria-label="Main">
+  <div class="wrap">
+    <a class="brand" href="#top"><i aria-hidden="true"></i>RepoWatch</a>
+    <div class="navlinks">
+      <a class="hide-m" href="#features">Features</a>
+      <a class="hide-m" href="#how">How it works</a>
+      <a class="hide-m" href="#faq">FAQ</a>
+      <a class="btn ghost small" href="https://github.com/downlevel/repowatch">
+        <svg viewBox="0 0 16 16" fill="currentColor" aria-hidden="true"><path d="M8 0C3.58 0 0 3.58 0 8c0 3.54 2.29 6.53 5.47 7.59.4.07.55-.17.55-.38 0-.19-.01-.82-.01-1.49-2.01.37-2.53-.49-2.69-.94-.09-.23-.48-.94-.82-1.13-.28-.15-.68-.52-.01-.53.63-.01 1.08.58 1.23.82.72 1.21 1.87.87 2.33.66.07-.52.28-.87.51-1.07-1.78-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82.64-.18 1.32-.27 2-.27.68 0 1.36.09 2 .27 1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48 0 1.07-.01 1.93-.01 2.2 0 .21.15.46.55.38A8.013 8.013 0 0016 8c0-4.42-3.58-8-8-8z"/></svg>
+        GitHub
+      </a>
+    </div>
+  </div>
+</nav>
+
+<main id="main">
+<header class="hero" id="top">
+  <div class="wrap">
+    <div>
+      <span class="eyebrow">Open source · self-hosted · MIT</span>
+      <h1>GitHub forgets your traffic after 14 days. <span>RepoWatch keeps it.</span></h1>
+      <p class="lead">Daily views, unique visitors, clones, referrers, stars and release downloads for all your repositories, stored in SQLite on your own server and shown in one dashboard. See which launch, post or release actually moved the numbers, months later.</p>
+      <div class="ctas">
+        <a class="btn primary" href="#quick-start">Install in 2 minutes</a>
+        <a class="btn ghost" href="https://github.com/downlevel/repowatch">View on GitHub</a>
+      </div>
+      <p class="fine">Docker Compose · linux/amd64 and arm64 · read-only GitHub token · no account to create</p>
+    </div>
+    <figure class="history" aria-label="Illustration: GitHub shows only the last 14 days of traffic, RepoWatch keeps every day">
+      <div class="history-head"><b>Unique visitors, last 90 days</b><span>illustration</span></div>
+      <div class="bars" id="bars"></div>
+      <div class="legend">
+        <span>Kept by RepoWatch</span>
+        <span class="w">GitHub Insights: last 14 days only</span>
+      </div>
+      <div class="annot"><b>↑</b><span>The launch spike from two months ago is gone from GitHub, but still in your history.</span></div>
+    </figure>
+  </div>
+</header>
+
+<section class="shot" aria-label="Dashboard screenshot">
+  <div class="wrap">
+    <div class="frame">
+      <div class="frame-bar" aria-hidden="true"><i></i><i></i><i></i></div>
+      <picture>
+        <source srcset="screenshots/overview-dark.png" media="(prefers-color-scheme: dark)">
+        <img src="screenshots/overview-light.png" width="1440" height="1709" loading="lazy" alt="RepoWatch overview: totals for visitors, star balance and downloads, a daily trend chart, top referring sites and a sortable table of repositories with sparklines">
+      </picture>
+    </div>
+    <p class="caption">The real dashboard with synthetic demo data. <a href="screenshots/overview-mobile.png">Mobile view</a>.</p>
+  </div>
+</section>
+
+<section id="problem" class="alt">
+  <div class="wrap">
+    <p class="kicker">The problem</p>
+    <h2>Insights is a 14-day window, one repository at a time</h2>
+    <p class="sub">You post a project on Reddit or Hacker News, ship a release, get a mention in a newsletter. Two weeks later GitHub has thrown the evidence away.</p>
+    <div class="compare">
+      <div class="col">
+        <h3>GitHub Insights</h3>
+        <ul>
+          <li>Traffic and referrers for the last 14 days only</li>
+          <li>One repository per tab, no account-wide view</li>
+          <li>Current star count, no history of gains and losses</li>
+          <li>Release download counters with no timeline</li>
+        </ul>
+      </div>
+      <div class="col good">
+        <h3>RepoWatch</h3>
+        <ul>
+          <li>Every daily observation kept, for as long as you run it</li>
+          <li>All your public repositories in one sortable table</li>
+          <li>Daily star balance, including unstars</li>
+          <li>Downloads per day, per release, plus optional PyPI</li>
+        </ul>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section id="features">
+  <div class="wrap">
+    <p class="kicker">Features</p>
+    <h2>Everything you check on GitHub, in one place, with history</h2>
+    <p class="sub">A small Python collector and a single-page dashboard. No external service, no tracking, nothing to sign up for.</p>
+    <div class="grid">
+      <div class="card">
+        <div class="ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 3v18h18"/><path d="m7 15 4-4 3 3 6-6"/></svg></div>
+        <h3>Long-term traffic</h3>
+        <p>Views, unique visitors and clones per day, with period comparisons and coverage so a missing day never looks like a zero.</p>
+      </div>
+      <div class="card">
+        <div class="ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M3 10h18M9 10v10"/></svg></div>
+        <h3>One dashboard for every repo</h3>
+        <p>Account totals, daily trend, per-repository sparklines, search, sorting and filters for quiet or archived projects.</p>
+      </div>
+      <div class="card">
+        <div class="ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10 13a5 5 0 0 0 7.5.5l3-3a5 5 0 0 0-7-7l-1.7 1.7"/><path d="M14 11a5 5 0 0 0-7.5-.5l-3 3a5 5 0 0 0 7 7l1.7-1.7"/></svg></div>
+        <h3>Where visitors come from</h3>
+        <p>Referring sites and popular pages snapshotted daily, with the date each referrer first appeared.</p>
+      </div>
+      <div class="card">
+        <div class="ico s"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m12 3 2.8 5.7 6.2.9-4.5 4.4 1 6.2L12 17.3 6.5 20.2l1-6.2L3 9.6l6.2-.9z"/></svg></div>
+        <h3>Star balance</h3>
+        <p>Daily star counter changes including losses, new stargazers and forks in a "What's new" feed.</p>
+      </div>
+      <div class="card">
+        <div class="ico d"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3v12m0 0-4-4m4 4 4-4"/><path d="M4 17v2a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-2"/></svg></div>
+        <h3>Release downloads</h3>
+        <p>Daily downloads per release and per asset, with checksum files excludable. Add PyPI downloads for Python packages.</p>
+      </div>
+      <div class="card">
+        <div class="ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></svg></div>
+        <h3>Real people, not just numbers</h3>
+        <p>Issues, pull requests and comments from other people (bots excluded), traffic spikes, and clones net of your own CI checkouts.</p>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section id="how" class="alt">
+  <div class="wrap">
+    <p class="kicker">How it works</p>
+    <h2>A collector, a SQLite file and a dashboard</h2>
+    <p class="sub">Everything runs on your machine. Your token and your data never leave it.</p>
+    <div class="steps">
+      <div class="step">
+        <h3>Give it a read-only token</h3>
+        <p>A fine-grained GitHub token with <b>Administration: read</b> and <b>Metadata: read</b>. That is what GitHub requires to read traffic.</p>
+      </div>
+      <div class="step">
+        <h3>It collects every few hours</h3>
+        <p>The first run imports the 14 days GitHub still has. From then on each day is stored, and verified backups are one command away.</p>
+      </div>
+      <div class="step">
+        <h3>Open your dashboard</h3>
+        <p>Light and dark themes, mobile layout, built-in login, or put it behind the authentication proxy you already use.</p>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section id="quick-start">
+  <div class="wrap">
+    <p class="kicker">Quick start</p>
+    <h2>Up and running with Docker Compose</h2>
+    <p class="sub">A prebuilt multi-arch image is published to <code>ghcr.io/downlevel/repowatch</code>.</p>
+    <div class="qs">
+      <div>
+        <div class="codebox"><button class="copy" type="button" data-copy="qs-code">Copy</button><pre class="code" id="qs-code"><span class="c"># get the compose file and settings template</span>
+git clone https://github.com/downlevel/repowatch.git
+cd repowatch
+cp .env.example .env   <span class="c"># set the four values →</span>
+docker compose up -d</pre></div>
+        <p class="qs-note">Open <code>http://127.0.0.1:8765</code> and log in. The port binds to loopback: on a remote server use an HTTPS reverse proxy or an SSH tunnel. <a href="https://github.com/downlevel/repowatch/blob/main/docs/self-hosting.md">Full Docker guide</a> · <a href="https://github.com/downlevel/repowatch/blob/main/docs/manual-installation.md">Without Docker</a></p>
+      </div>
+      <div class="vars">
+        <div class="var"><code>GITHUB_OWNER</code><br>your GitHub username or organisation</div>
+        <div class="var"><code>GITHUB_TOKEN</code><br>read-only fine-grained token (<a href="https://github.com/downlevel/repowatch/blob/main/docs/github-access.md">permissions</a>)</div>
+        <div class="var"><code>DASHBOARD_USER</code> · <code>DASHBOARD_PASSWORD</code><br>your dashboard login</div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section id="fit" class="alt">
+  <div class="wrap">
+    <p class="kicker">Is it for me?</p>
+    <h2>Made for maintainers of their own projects</h2>
+    <p class="sub">RepoWatch is a beta and deliberately small. Here is what it does and does not do today.</p>
+    <div class="fit">
+      <div class="card">
+        <h3>A good fit if you</h3>
+        <ul>
+          <li>publish open source projects under your account or organisation</li>
+          <li>want to know whether a launch, post or release worked</li>
+          <li>already run Docker on a server, NAS or Raspberry Pi</li>
+          <li>prefer your analytics data to stay on your own machine</li>
+        </ul>
+      </div>
+      <div class="card">
+        <h3>Not for you (yet) if you need</h3>
+        <ul>
+          <li>traffic for repositories you do not own: GitHub does not allow it</li>
+          <li>history from before you installed it: GitHub keeps only 14 days</li>
+          <li>several GitHub accounts or users in one installation</li>
+          <li>a hosted service instead of something you run yourself</li>
+        </ul>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section id="faq">
+  <div class="wrap">
+    <p class="kicker">FAQ</p>
+    <h2>Questions</h2>
+    <div class="faq">
+      <details>
+        <summary>Why does it need the Administration permission?</summary>
+        <p>GitHub only exposes repository traffic to tokens with Administration read access. RepoWatch asks for read access only and never writes to your repositories. The <a href="https://github.com/downlevel/repowatch/blob/main/docs/github-access.md">token guide</a> explains each permission.</p>
+      </details>
+      <details>
+        <summary>Can I see traffic from before I installed it?</summary>
+        <p>Only the last 14 days, which GitHub still has and the first collection imports. Older traffic is gone for good, which is exactly why it is worth starting early.</p>
+      </details>
+      <details>
+        <summary>Does it track the visitors of my repositories?</summary>
+        <p>No. It reads the aggregate counts GitHub already shows you in Insights. There is no script, pixel or cookie on your repositories or websites.</p>
+      </details>
+      <details>
+        <summary>Why are clone counts so high?</summary>
+        <p>GitHub counts every <code>git clone</code>, including your CI runners, mirrors and bots. RepoWatch estimates CI checkouts from your workflow jobs and shows clones with and without them, but clones never measure people. Visitors and referrers are the better signal.</p>
+      </details>
+      <details>
+        <summary>What does it cost to run?</summary>
+        <p>Nothing beyond the machine you run it on. It is MIT-licensed and stores everything in one SQLite file.</p>
+      </details>
+    </div>
+  </div>
+</section>
+
+<section class="final alt">
+  <div class="wrap">
+    <h2>Start keeping your history today</h2>
+    <p class="sub">Every day you wait is a day of traffic GitHub will delete. If RepoWatch is useful, a star helps other maintainers find it.</p>
+    <div class="ctas">
+      <a class="btn primary" href="#quick-start">Install RepoWatch</a>
+      <a class="btn ghost" href="https://github.com/downlevel/repowatch">Star on GitHub</a>
+    </div>
+  </div>
+</section>
+</main>
+
+<footer>
+  <div class="wrap">
+    <span>RepoWatch · MIT license · not affiliated with GitHub</span>
+    <span><a href="https://github.com/downlevel/repowatch">Source</a> · <a href="https://github.com/downlevel/repowatch/issues">Issues</a> · <a href="https://github.com/downlevel/repowatch/blob/main/docs/metrics.md">What each number means</a></span>
+  </div>
+</footer>
+
+<script>
+// Hero illustration: 90 days of made-up visitor counts with a launch spike, last 14 inside GitHub's window.
+(function () {
+  var el = document.getElementById("bars");
+  var days = 90, html = "";
+  for (var i = 0; i < days; i++) {
+    var base = 12 + 6 * Math.sin(i / 7) + (i * 0.12);
+    var spike = i >= 24 && i <= 30 ? [40, 95, 70, 48, 34, 26, 20][i - 24] : 0;
+    var v = Math.max(4, base + spike + ((i * 37) % 9) - 4);
+    html += '<i style="height:' + Math.min(100, v).toFixed(1) + '%"></i>';
+  }
+  var pct = (14 / days * 100).toFixed(2);
+  html += '<span class="window" style="width:calc(' + pct + '% + 4px)"><em>GitHub: 14 days</em></span>';
+  el.innerHTML = html;
+})();
+document.querySelectorAll("[data-copy]").forEach(function (b) {
+  b.addEventListener("click", function () {
+    var pre = document.getElementById(b.dataset.copy);
+    var text = pre.textContent.split("\n").map(function (l) { return l.replace(/\s+#.*$/, ""); }).filter(function (l) { return l && l.charAt(0) !== "#"; }).join("\n");
+    navigator.clipboard.writeText(text + "\n").then(function () { b.textContent = "Copied"; setTimeout(function () { b.textContent = "Copy"; }, 1500); });
+  });
+});
+</script>
+</body>
+</html>
