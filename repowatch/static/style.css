@@ -314,7 +314,7 @@ select, input[type="search"] { font: inherit; color: var(--fg); border: 1px soli
   .search-label, .repo-controls input { width: 100%; }
   .repo-controls select { min-height: 44px; }
   .mobile-sort { display: flex; }
-  .repo-table { min-width: 860px; }
+  .repo-table { min-width: 960px; }
   .repo-table th:first-child { width: 210px; }
   .repo-table th:nth-child(2) { width: 134px; }
   .repo-table th button { min-height: 44px; }

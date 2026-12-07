@@ -85,12 +85,14 @@ const METRICS = [
   { label: "Downloads in period", short: "Downloads", pct: true, get: (p, ref) => newDownloads(p, ref),
     hint: "Observed increase through yesterday (UTC), excluding downloads already present at the first observation. Combines release counters and PyPI. The separate release total uses the latest snapshot, including today when available." },
 ];
+const CLONES_METRIC = { label: "Clones", short: "Clones", pct: true, get: (p) => p?.clones,
+  hint: "Sum of daily git clones reported by GitHub, including CI checkouts." };
 const EXTERNAL_METRIC = { label: "External activity", get: (p) => p?.external_activity,
   hint: "Issues, pull requests and comments from people other than you (bots excluded)." };
 
 function previousMetric(r, m) {
   if (!r.prev) return null;
-  if (m === METRICS[0] && (!r.coverage?.traffic?.complete || !r.prev.coverage?.traffic?.complete)) return null;
+  if ((m === METRICS[0] || m === CLONES_METRIC) && (!r.coverage?.traffic?.complete || !r.prev.coverage?.traffic?.complete)) return null;
   if (m === METRICS[2] && r.pypi_downloads != null && (!r.coverage?.pypi?.complete || !r.prev.coverage?.pypi?.complete)) return null;
   return m.get(r.prev, r);
 }
@@ -265,17 +267,18 @@ async function renderOverview(version) {
         <div class="repo-controls"><label class="search-label"><span class="sr-only">Search repositories</span><input id="repo-search" type="search" placeholder="Find a repository…" value="${esc(overviewSearch)}"></label>
           <label class="select-label"><span class="sr-only">Filter repositories</span><select id="repo-filter">
             <option value="all">All repositories</option><option value="current">Not archived</option><option value="archived">Archived</option><option value="quiet">No recorded activity</option><option value="missing">Incomplete traffic</option></select></label>
-          <label class="select-label mobile-sort">Sort <select id="repo-sort"><option value="visitors">Visitors</option><option value="stars">Star balance</option><option value="release_total">Release total</option><option value="downloads">Downloads in period</option><option value="external">External activity</option><option value="name">Name</option></select></label></div></div>
+          <label class="select-label mobile-sort">Sort <select id="repo-sort"><option value="visitors">Visitors</option><option value="clones">Clones</option><option value="stars">Star balance</option><option value="release_total">Release total</option><option value="downloads">Downloads in period</option><option value="external">External activity</option><option value="name">Name</option></select></label></div></div>
       <p class="mobile-table-hint">Swipe the table to see all metrics →</p>
       <div class="table-wrap" tabindex="0" role="region" aria-label="Repository metrics, scroll horizontally for more columns"><table class="repo-table"><thead><tr>
         <th data-sort="name"><button data-sort="name">Repository <span></span></button></th><th>Daily trend <span id="row-trend-label"></span></th>
         <th class="r" data-sort="visitors"><button data-sort="visitors">Visitors <span></span></button></th>
+        <th class="r" data-sort="clones"><button data-sort="clones">Clones <span></span></button></th>
         <th class="r" data-sort="stars"><button data-sort="stars">Star balance <span></span></button></th>
         <th class="r" data-sort="release_total"><button data-sort="release_total">Release total <span></span></button></th>
         <th class="r" data-sort="downloads"><button data-sort="downloads">In period <span></span></button></th>
         <th class="r" data-sort="external"><button data-sort="external">External <span></span></button></th>
       </tr></thead><tbody id="repo-rows"></tbody></table></div>
-      <p class="table-note">Release total: cumulative GitHub downloads at the latest snapshot, including today when available. In period: observed increase through yesterday plus PyPI, excluding the initial baseline. Visitors are summed daily uniques. Dashes mean no observations; period counts may cover only part of the window.</p>
+      <p class="table-note">Release total: cumulative GitHub downloads at the latest snapshot, including today when available. In period: observed increase through yesterday plus PyPI, excluding the initial baseline. Visitors are summed daily uniques. Clones are summed daily clones and include CI checkouts. Dashes mean no observations; period counts may cover only part of the window.</p>
     </section>
     <section class="card" id="feed"></section>`;
   renderFeed();
@@ -321,7 +324,7 @@ function renderOverviewChart(trends) {
 }
 
 function renderRepositoryTable(repos, trends) {
-  const metrics = { visitors: METRICS[0], stars: METRICS[1], downloads: METRICS[2], external: EXTERNAL_METRIC };
+  const metrics = { visitors: METRICS[0], clones: CLONES_METRIC, stars: METRICS[1], downloads: METRICS[2], external: EXTERNAL_METRIC };
   const get = (r) => overviewSort === "name" ? r.name : overviewSort === "release_total" ? r.downloads : metrics[overviewSort].get(r, r);
   const search = overviewSearch.trim().toLocaleLowerCase();
   const selected = repos.filter((r) => (!search || `${r.name} ${r.description || ""}`.toLocaleLowerCase().includes(search))
@@ -353,7 +356,7 @@ function renderRepositoryTable(repos, trends) {
         const releaseTotal = m === METRICS[2] ? `<td class="r release-total"><span class="table-value">${fmt(r.downloads)}</span><span class="table-delta">${r.downloads_as_of ? `as of ${esc(shortDate(r.downloads_as_of))}` : "no snapshot"}</span></td>` : "";
         return `${releaseTotal}<td class="r"><span class="table-value">${fmt(v)}</span>${delta ? `<span class="table-delta ${delta.cls}">${esc(delta.txt)}</span>` : ""}</td>`;
       }).join("")}</tr>`;
-  }).join("") : `<tr><td colspan="7"><div class="empty"><b>${repos.length ? "No repositories match" : "No data collected yet"}</b><span>${repos.length ? "Try another search or filter." : "Run repowatch collect to start building your history."}</span></div></td></tr>`;
+  }).join("") : `<tr><td colspan="8"><div class="empty"><b>${repos.length ? "No repositories match" : "No data collected yet"}</b><span>${repos.length ? "Try another search or filter." : "Run repowatch collect to start building your history."}</span></div></td></tr>`;
 }
 
 function renderFeed() {
