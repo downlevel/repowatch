@@ -3,6 +3,7 @@
 | Display | Meaning |
 | --- | --- |
 | Visitors | Sum of daily unique visitors, also summed across repositories; not distinct people over the whole period |
+| Clones excl. CI | Daily git clones minus estimated CI checkouts, clamped at zero per day and summed; the raw total and CI share are shown below. Bots, mirrors and your own clones remain included |
 | Star balance | Net change in observed star counters, including losses |
 | Release total | Cumulative GitHub asset downloads at the latest snapshot, across releases; separate from PyPI |
 | In-period downloads | Observed release counter increase plus PyPI downloads through yesterday; excludes the initial baseline when tracking began inside the period |

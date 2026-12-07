@@ -390,6 +390,17 @@ def _period(c: sqlite3.Connection, repo: str, start: str, end: str | None = None
                FROM traffic_daily WHERE repo=? AND date>=? AND date<?""",
             (repo, start, hi),
         ).fetchone())
+    # Clones net of estimated CI checkouts, clamped per day so one CI-heavy day
+    # cannot cancel out clones observed on other days.
+    traffic["ci_checkouts"] = traffic["clones_excl_ci"] = None
+    if traffic["clones"] is not None:
+        traffic.update(dict(c.execute(
+            """SELECT SUM(COALESCE(ci.checkout_jobs, 0)) ci_checkouts,
+                      SUM(MAX(t.clones - COALESCE(ci.checkout_jobs, 0), 0)) clones_excl_ci
+               FROM traffic_daily t LEFT JOIN ci_daily ci ON ci.repo=t.repo AND ci.date=t.date
+               WHERE t.repo=? AND t.date>=? AND t.date<?""",
+            (repo, start, hi),
+        ).fetchone()))
     traffic["ci_runs"] = c.execute(
         "SELECT SUM(runs) FROM ci_daily WHERE repo=? AND date>=? AND date<?", (repo, start, hi)
     ).fetchone()[0]

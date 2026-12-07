@@ -85,8 +85,8 @@ const METRICS = [
   { label: "Downloads in period", short: "Downloads", pct: true, get: (p, ref) => newDownloads(p, ref),
     hint: "Observed increase through yesterday (UTC), excluding downloads already present at the first observation. Combines release counters and PyPI. The separate release total uses the latest snapshot, including today when available." },
 ];
-const CLONES_METRIC = { label: "Clones", short: "Clones", pct: true, get: (p) => p?.clones,
-  hint: "Sum of daily git clones reported by GitHub, including CI checkouts." };
+const CLONES_METRIC = { label: "Clones excl. CI", short: "Clones", pct: true, get: (p) => p?.clones_excl_ci,
+  hint: "Daily git clones reported by GitHub minus estimated CI checkouts, summed per day (never below zero)." };
 const EXTERNAL_METRIC = { label: "External activity", get: (p) => p?.external_activity,
   hint: "Issues, pull requests and comments from people other than you (bots excluded)." };
 
@@ -267,18 +267,18 @@ async function renderOverview(version) {
         <div class="repo-controls"><label class="search-label"><span class="sr-only">Search repositories</span><input id="repo-search" type="search" placeholder="Find a repository…" value="${esc(overviewSearch)}"></label>
           <label class="select-label"><span class="sr-only">Filter repositories</span><select id="repo-filter">
             <option value="all">All repositories</option><option value="current">Not archived</option><option value="archived">Archived</option><option value="quiet">No recorded activity</option><option value="missing">Incomplete traffic</option></select></label>
-          <label class="select-label mobile-sort">Sort <select id="repo-sort"><option value="visitors">Visitors</option><option value="clones">Clones</option><option value="stars">Star balance</option><option value="release_total">Release total</option><option value="downloads">Downloads in period</option><option value="external">External activity</option><option value="name">Name</option></select></label></div></div>
+          <label class="select-label mobile-sort">Sort <select id="repo-sort"><option value="visitors">Visitors</option><option value="clones">Clones excl. CI</option><option value="stars">Star balance</option><option value="release_total">Release total</option><option value="downloads">Downloads in period</option><option value="external">External activity</option><option value="name">Name</option></select></label></div></div>
       <p class="mobile-table-hint">Swipe the table to see all metrics →</p>
       <div class="table-wrap" tabindex="0" role="region" aria-label="Repository metrics, scroll horizontally for more columns"><table class="repo-table"><thead><tr>
         <th data-sort="name"><button data-sort="name">Repository <span></span></button></th><th>Daily trend <span id="row-trend-label"></span></th>
         <th class="r" data-sort="visitors"><button data-sort="visitors">Visitors <span></span></button></th>
-        <th class="r" data-sort="clones"><button data-sort="clones">Clones <span></span></button></th>
+        <th class="r" data-sort="clones"><button data-sort="clones">Clones excl. CI <span></span></button></th>
         <th class="r" data-sort="stars"><button data-sort="stars">Star balance <span></span></button></th>
         <th class="r" data-sort="release_total"><button data-sort="release_total">Release total <span></span></button></th>
         <th class="r" data-sort="downloads"><button data-sort="downloads">In period <span></span></button></th>
         <th class="r" data-sort="external"><button data-sort="external">External <span></span></button></th>
       </tr></thead><tbody id="repo-rows"></tbody></table></div>
-      <p class="table-note">Release total: cumulative GitHub downloads at the latest snapshot, including today when available. In period: observed increase through yesterday plus PyPI, excluding the initial baseline. Visitors are summed daily uniques. Clones are summed daily clones and include CI checkouts. Dashes mean no observations; period counts may cover only part of the window.</p>
+      <p class="table-note">Release total: cumulative GitHub downloads at the latest snapshot, including today when available. In period: observed increase through yesterday plus PyPI, excluding the initial baseline. Visitors are summed daily uniques. Clones excl. CI: daily clones minus estimated CI checkouts (from job step names), with the raw total and CI share below; bots and your own clones are still included. Dashes mean no observations; period counts may cover only part of the window.</p>
     </section>
     <section class="card" id="feed"></section>`;
   renderFeed();
@@ -354,7 +354,8 @@ function renderRepositoryTable(repos, trends) {
       ${Object.values(metrics).map((m) => {
         const v = m.get(r, r), delta = change(v, previousMetric(r, m), m.pct);
         const releaseTotal = m === METRICS[2] ? `<td class="r release-total"><span class="table-value">${fmt(r.downloads)}</span><span class="table-delta">${r.downloads_as_of ? `as of ${esc(shortDate(r.downloads_as_of))}` : "no snapshot"}</span></td>` : "";
-        return `${releaseTotal}<td class="r"><span class="table-value">${fmt(v)}</span>${delta ? `<span class="table-delta ${delta.cls}">${esc(delta.txt)}</span>` : ""}</td>`;
+        const clonesNote = m === CLONES_METRIC && r.clones != null ? `<span class="table-delta">${esc(`${fmt(r.clones)} total · ${fmt(r.ci_checkouts ?? 0)} CI`)}</span>` : "";
+        return `${releaseTotal}<td class="r"${m === CLONES_METRIC ? ` title="${esc(m.hint)}"` : ""}><span class="table-value">${fmt(v)}</span>${delta ? `<span class="table-delta ${delta.cls}">${esc(delta.txt)}</span>` : ""}${clonesNote}</td>`;
       }).join("")}</tr>`;
   }).join("") : `<tr><td colspan="8"><div class="empty"><b>${repos.length ? "No repositories match" : "No data collected yet"}</b><span>${repos.length ? "Try another search or filter." : "Run repowatch collect to start building your history."}</span></div></td></tr>`;
 }

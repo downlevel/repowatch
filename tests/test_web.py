@@ -124,6 +124,23 @@ def test_complete_utc_windows_and_missing_days(tmp_path, monkeypatch):
     c.close()
 
 
+def test_clones_excluding_ci_checkouts(tmp_path, monkeypatch):
+    import repowatch.web as web
+
+    monkeypatch.setattr(web, "_today", lambda: date(2026, 11, 8))
+    c = db.connect(tmp_path / "clones.db")
+    for day, clones in (("01", 10), ("02", 3), ("03", 4)):
+        c.execute("INSERT INTO traffic_daily (repo, date, clones) VALUES ('proj', ?, ?)", (f"2026-11-{day}", clones))
+    # Day 1: 6 of 10 clones are CI; day 2: CI exceeds clones and is clamped to zero.
+    c.execute("INSERT INTO ci_runs (repo, run_id, date, jobs, checkout_jobs) VALUES ('proj', 1, '2026-11-01', 6, 6)")
+    c.execute("INSERT INTO ci_runs (repo, run_id, date, jobs, checkout_jobs) VALUES ('proj', 2, '2026-11-02', 5, 5)")
+    p = web._period(c, "proj", "2026-11-01")
+    assert (p["clones"], p["ci_checkouts"], p["clones_excl_ci"]) == (17, 11, 8)
+    empty = web._period(c, "other", "2026-11-01")
+    assert empty["clones_excl_ci"] is None and empty["ci_checkouts"] is None
+    c.close()
+
+
 def test_star_counter_loss_and_exclusive_boundary(tmp_path, monkeypatch):
     import repowatch.web as web
 
