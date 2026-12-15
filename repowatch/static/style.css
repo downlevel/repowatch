@@ -166,6 +166,7 @@ code { font-size: 13px; }
 .legend i { width: 10px; height: 3px; border-radius: 2px; background: var(--accent); }
 .legend i.box { width: 8px; height: 8px; }
 .legend i.grey { background: var(--fg-3); }
+.legend i.dashed { height: 0; border-radius: 0; background: none; border-top: 2px dashed var(--fg-3); }
 .chart-box { position: relative; height: 170px; }
 .chart-card.main .chart-box { height: 280px; }
 .grid2 { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; }

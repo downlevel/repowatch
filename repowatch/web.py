@@ -190,6 +190,7 @@ def create_app(cfg: Config) -> FastAPI:
                 {"date": r["date"], "stars": r["stars"]}
                 for r in c.execute("SELECT date, stars FROM repo_snapshots WHERE repo=? ORDER BY date", (name,))
             ]
+            stars_estimated = _estimated_stars(c, name, stars[0]["date"] if stars else None)
 
             asset_rows = c.execute(
                 "SELECT date, tag, asset, download_count FROM release_asset_snapshots WHERE repo=? ORDER BY date",
@@ -284,6 +285,7 @@ def create_app(cfg: Config) -> FastAPI:
             "prev": prev,
             "traffic": series,
             "stars": stars,
+            "stars_estimated": stars_estimated,
             "snapshots": snapshots,
             "downloads": downloads,
             "release_downloads": release_downloads,
@@ -304,6 +306,33 @@ def create_app(cfg: Config) -> FastAPI:
 
 def _today() -> date:
     return datetime.now(timezone.utc).date()
+
+
+def _estimated_stars(c: sqlite3.Connection, repo: str, first_observed: str | None) -> list[dict]:
+    """Daily star totals before observation began, rebuilt from the current stargazers' dates.
+
+    Only a lower bound: stars that were later removed are no longer listed, so the
+    reconstruction can never show a loss. Ends the day before the first observed counter.
+    """
+    days = [
+        r[0]
+        for r in c.execute(
+            "SELECT substr(starred_at, 1, 10) d FROM stargazers WHERE repo=? AND starred_at IS NOT NULL ORDER BY d",
+            (repo,),
+        )
+    ]
+    if not days:
+        return []
+    end = date.fromisoformat(first_observed) - timedelta(days=1) if first_observed else _today() - timedelta(days=1)
+    d = date.fromisoformat(days[0])
+    out, i = [], 0
+    while d <= end:
+        k = d.isoformat()
+        while i < len(days) and days[i] <= k:
+            i += 1
+        out.append({"date": k, "stars": i})
+        d += timedelta(days=1)
+    return out
 
 
 def _release_daily(asset_rows: list, cutoff: str) -> dict:

@@ -442,8 +442,9 @@ async function renderRepo(name, version) {
   }
   const t = d.traffic;
   const snap = d.snapshots[d.snapshots.length - 1] || {};
-  const stars = starSeries(d.stars);
-  const latestStars = snap.stars ?? stars[stars.length - 1]?.stars;
+  const stars = starSeries([...(d.stars_estimated ?? []).map((x) => ({ ...x, est: true })), ...d.stars]);
+  const hasEstimate = stars.some((x) => x.est);
+  const latestStars = snap.stars ?? d.stars[d.stars.length - 1]?.stars;
   const totalDl = d.releases.reduce((a, x) => a + x.downloads, 0);
   const releaseTotal = d.release_downloads;
   // Keys are "tag · asset": the tag is noise when every asset comes from the same release.
@@ -501,8 +502,9 @@ async function renderRepo(name, version) {
         ${t.length ? '<div class="chart-box"><canvas id="c-clones"></canvas></div>' : noData()}
       </section>
       <section class="card chart-card">
-        <span class="card-title">Stars, observed total</span>
-        ${stars.length ? `<p class="note tab-nums">${fmt(stars[0].stars)} → ${fmt(stars[stars.length - 1].stars)}</p>
+        <div class="chart-top"><span class="card-title">${hasEstimate ? "Stars" : "Stars, observed total"}</span>
+          ${hasEstimate ? '<div class="legend"><span><i class="line"></i>Observed</span><span><i class="line dashed"></i>Estimated</span></div>' : ""}</div>
+        ${stars.length ? `<p class="note tab-nums">${fmt(stars[0].stars)} → ${fmt(stars[stars.length - 1].stars)}${hasEstimate ? " · before tracking began, rebuilt from current stargazers' dates: stars later removed are missing" : ""}</p>
           <div class="chart-box"><canvas id="c-stars"></canvas></div>` : noData()}
       </section>
       <section class="card chart-card">
@@ -546,9 +548,13 @@ async function renderRepo(name, version) {
     ]);
   }
   if (stars.length) {
-    chart(document.getElementById("c-stars"), "line", stars.map((x) => day(x.date)), [
-      { label: "Stars", data: stars.map((x) => x.stars), borderColor: accent, stepped: true, tension: 0 },
-    ]);
+    // The estimate runs up to the first observed point, so a gap at the junction shows as a step.
+    const junction = stars.findIndex((x) => !x.est);
+    const sets = [{ label: hasEstimate ? "Observed" : "Stars", data: stars.map((x) => (x.est ? null : x.stars)), borderColor: accent, stepped: true, tension: 0 }];
+    if (hasEstimate) {
+      sets.push({ label: "Estimated", data: stars.map((x, i) => (x.est || i === junction ? x.stars : null)), borderColor: grey, borderDash: [4, 3], borderWidth: 1.5, stepped: true, tension: 0 });
+    }
+    chart(document.getElementById("c-stars"), "line", stars.map((x) => day(x.date)), sets);
   }
   if (assets.length) {
     chart(document.getElementById("c-assets"), "bar", assets.map((a) => a.label), [
@@ -580,7 +586,7 @@ function starSeries(all) {
   const from = cutoff();
   const before = all.filter((x) => x.date < from).pop();
   const inside = all.filter((x) => x.date >= from && x.date < today());
-  const pts = [...(before ? [{ date: from, stars: before.stars }] : []), ...inside];
+  const pts = [...(before ? [{ ...before, date: from }] : []), ...inside];
   const last = pts[pts.length - 1];
   if (!last) return [];
   return pts;

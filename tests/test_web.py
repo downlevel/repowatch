@@ -34,6 +34,7 @@ def test_summary_and_detail(tmp_path):
     assert detail["traffic"][-1]["ci_checkout_jobs"] is None
     assert detail["traffic"][-1]["date"] == (date.today() - timedelta(days=1)).isoformat()
     assert detail["stars"] == [{"date": datetime.now(timezone.utc).date().isoformat(), "stars": 1}]
+    assert isinstance(detail["stars_estimated"], list)
     assert client.get("/api/repo/nope").status_code == 404
     assert client.get("/").status_code == 200
     trends = client.get("/api/trends?days=7").json()
@@ -150,6 +151,27 @@ def test_star_counter_loss_and_exclusive_boundary(tmp_path, monkeypatch):
         c.execute("INSERT INTO repo_snapshots (repo, date, stars, forks, watchers, open_issues) VALUES ('proj', ?, ?, 0, 0, 0)", (day, stars))
     assert web._stars_delta(c, "proj", "2026-11-01") == -2
     assert web._stars_delta(c, "proj", "2026-10-25", "2026-11-01") is None
+    c.close()
+
+
+def test_estimated_stars_before_first_observation(tmp_path, monkeypatch):
+    import repowatch.web as web
+
+    monkeypatch.setattr(web, "_today", lambda: date(2026, 11, 8))
+    c = db.connect(tmp_path / "est.db")
+    for user, at in (("a", "2026-11-01T10:00:00Z"), ("b", "2026-11-01T23:00:00Z"), ("c", "2026-11-03T08:00:00Z"),
+                     ("d", "2026-11-06T09:00:00Z"), ("e", None)):
+        c.execute("INSERT INTO stargazers VALUES ('proj', ?, ?)", (user, at))
+    # Observation began on 11-05: the estimate stops the day before; a later star does not leak back.
+    assert web._estimated_stars(c, "proj", "2026-11-05") == [
+        {"date": "2026-11-01", "stars": 2},
+        {"date": "2026-11-02", "stars": 2},
+        {"date": "2026-11-03", "stars": 3},
+        {"date": "2026-11-04", "stars": 3},
+    ]
+    assert web._estimated_stars(c, "proj", "2026-11-01") == []
+    assert web._estimated_stars(c, "proj", None)[-1] == {"date": "2026-11-07", "stars": 4}
+    assert web._estimated_stars(c, "other", "2026-11-05") == []
     c.close()
 
 
