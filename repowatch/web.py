@@ -17,7 +17,7 @@ from pydantic import BaseModel
 
 from . import db
 from .config import Config
-from .trends import overview_trends
+from .trends import overview_trends, star_counters
 
 STATIC_DIR = Path(__file__).parent / "static"
 TOP_ASSETS = 8
@@ -459,30 +459,29 @@ def _period(c: sqlite3.Connection, repo: str, start: str, end: str | None = None
 
 
 def _stars_delta(c: sqlite3.Connection, repo: str, start: str, end: str | None = None) -> int | None:
-    return _counter_delta(c, "SELECT date, stars v FROM repo_snapshots WHERE repo=?", repo, start, end)
+    return _counter_delta(list(star_counters(c, repo).items()), start, end)
 
 
 def _downloads_delta(c: sqlite3.Connection, repo: str, start: str, end: str | None = None) -> int | None:
-    return _counter_delta(
-        c, "SELECT date, SUM(download_count) v FROM release_asset_snapshots WHERE repo=? GROUP BY date",
-        repo, start, end,
-    )
+    rows = c.execute(
+        "SELECT date, SUM(download_count) FROM release_asset_snapshots WHERE repo=? GROUP BY date ORDER BY date", (repo,)
+    ).fetchall()
+    return _counter_delta([tuple(r) for r in rows], start, end)
 
 
-def _counter_delta(c: sqlite3.Connection, sql: str, repo: str, start: str, end: str | None) -> int | None:
-    """Change between the last observations before each exclusive window boundary."""
-    rows = c.execute(f"SELECT date, v FROM ({sql}) ORDER BY date", (repo,)).fetchall()
+def _counter_delta(rows: list[tuple[str, int]], start: str, end: str | None) -> int | None:
+    """Change between the last observations before each exclusive window boundary; rows are in date order."""
     if not rows:
         return None
-    at = lambda d: next((r["v"] for r in reversed(rows) if r["date"] < d), None)  # noqa: E731
+    at = lambda d: next((v for day, v in reversed(rows) if day < d), None)  # noqa: E731
     base = at(start)
     if base is None:
         if end is not None:
             return None
-        eligible = [r for r in rows if start <= r["date"] < _today().isoformat()]
+        eligible = [v for day, v in rows if start <= day < _today().isoformat()]
         if not eligible:
             return None
-        base = eligible[0]["v"]  # change observed since tracking began
+        base = eligible[0]  # change observed since tracking began
     top = at(end or _today().isoformat())
     if top is None:
         return None

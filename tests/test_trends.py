@@ -2,6 +2,7 @@ from datetime import date
 
 from repowatch import db
 from repowatch.trends import overview_trends
+from repowatch.web import _stars_delta
 
 
 def add_repo(c, name, last_seen="2026-11-08"):
@@ -65,4 +66,21 @@ def test_empty_history(tmp_path):
     assert result["totals"] == []
     assert result["repositories"] == {}
     assert result["referrers"] == []
+    c.close()
+
+
+def test_stars_received_on_creation_day_are_not_baseline(tmp_path):
+    c = db.connect(tmp_path / "trends.db")
+    for name, created in (("fresh", "2026-11-05T11:00:00Z"), ("older", "2026-11-04T11:00:00Z")):
+        add_repo(c, name)
+        c.execute("UPDATE repos SET created_at=? WHERE name=?", (created, name))
+        for day in ("2026-11-05", "2026-11-06"):
+            c.execute("INSERT INTO repo_snapshots VALUES (?, ?, 1, 0, 0, 0)", (name, day))
+    repositories = overview_trends(c, date(2026, 11, 4), date(2026, 11, 7))["repositories"]
+    assert [p["stars"] for p in repositories["fresh"]] == [None, 1, 0]
+    assert [p["stars"] for p in repositories["older"]] == [None, None, 0]
+    for start in ("0000-00-00", "2026-11-01", "2026-11-05"):
+        assert _stars_delta(c, "fresh", start) == 1
+    assert _stars_delta(c, "fresh", "2026-11-06") == 0
+    assert _stars_delta(c, "older", "2026-11-01") == 0
     c.close()

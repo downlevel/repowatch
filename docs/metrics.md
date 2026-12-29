@@ -4,7 +4,8 @@
 | --- | --- |
 | Visitors | Sum of daily unique visitors, also summed across repositories; not distinct people over the whole period |
 | Clones excl. CI | Daily git clones minus estimated CI checkouts, clamped at zero per day and summed; the raw total and CI share are shown below. Bots, mirrors and your own clones remain included |
-| Star balance | Net change in observed star counters, including losses |
+| Stars | Total at the latest snapshot, including today; the overview table shows the star balance below it |
+| Star balance | Net change in observed star counters through yesterday (UTC), including losses. Counts from zero for repositories first observed on the day they were created |
 | Estimated stars (dashed) | Repository page only: daily totals before tracking began, rebuilt from the `starred_at` dates of the current stargazers. A lower bound, since stars removed later are no longer listed; never counted in the star balance. Needs the stargazers list ([token access](github-access.md)) |
 | Release total | Cumulative GitHub asset downloads at the latest snapshot, across releases; separate from PyPI |
 | In-period downloads | Observed release counter increase plus PyPI downloads through yesterday; excludes the initial baseline when tracking began inside the period |

@@ -49,14 +49,29 @@ def overview_trends(c: sqlite3.Connection, start: date | None, end: date) -> dic
             "window": {"start": start.isoformat(), "end_exclusive": end.isoformat(), "timezone": "UTC"}}
 
 
+def star_counters(c: sqlite3.Connection, repo: str) -> dict[str, int]:
+    """Observed daily star totals, in date order.
+
+    A repository first observed on the day it was created gets a zero for the day before:
+    each day keeps only its last counter, so stars received that day would otherwise
+    disappear into the baseline.
+    """
+    stars = {r["date"]: r["stars"] for r in c.execute(
+        "SELECT date, stars FROM repo_snapshots WHERE repo=? ORDER BY date", (repo,)
+    )}
+    created = c.execute("SELECT substr(created_at, 1, 10) FROM repos WHERE name=?", (repo,)).fetchone()
+    first = next(iter(stars), None)
+    if first and created and created[0] == first:
+        return {(date.fromisoformat(first) - timedelta(days=1)).isoformat(): 0, **stars}
+    return stars
+
+
 def _repo_trends(c: sqlite3.Connection, name: str, dates: list[str], start: date, end: date) -> list[dict]:
     lo, hi = (start - timedelta(days=1)).isoformat(), end.isoformat()
     traffic = {r["date"]: r["views_uniques"] for r in c.execute(
         "SELECT date, views_uniques FROM traffic_daily WHERE repo=? AND date>=? AND date<?", (name, lo, hi)
     )}
-    stars = {r["date"]: r["stars"] for r in c.execute(
-        "SELECT date, stars FROM repo_snapshots WHERE repo=? AND date>=? AND date<?", (name, lo, hi)
-    )}
+    stars = star_counters(c, name)
     assets = {}
     for r in c.execute(
         "SELECT date, tag, asset, download_count FROM release_asset_snapshots WHERE repo=? AND date>=? AND date<?",
